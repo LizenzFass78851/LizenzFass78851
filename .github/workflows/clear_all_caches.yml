@@ -1,0 +1,29 @@
+name: clear_all_caches
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  clear_cache:
+    runs-on: ubuntu-latest
+    steps:
+      - name: clone
+        uses: actions/checkout@main
+
+      - name: scan_repos
+        id: scan_repos
+        env:
+          GH_TOKEN: ${{ secrets.CLEAR_ALL_CACHES_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: echo "REPOS=$(gh repo list "$OWNER" --limit 1000 --json name --jq '[.[].name]')" >> "$GITHUB_OUTPUT"
+
+      - name: clear_cache
+        uses: ./.github/actions/clear_cache_on_all_repos
+        with:
+          github_token: ${{ secrets.CLEAR_ALL_CACHES_TOKEN }}
+          repository_onwer: ${{ github.repository_owner }}
+          repository_names: ${{ steps.scan_repos.outputs.REPOS }}

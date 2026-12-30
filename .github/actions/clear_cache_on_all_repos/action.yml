@@ -1,0 +1,40 @@
+name: clear_cache_on_all_repos_action
+description: Action to clear all cache of all repos
+
+inputs:
+  # Actions cannot access secrets so pass them in as inputs
+  github_token:
+    required: true
+    description: The GitHub token to use for accessing the repository
+  repository_onwer:
+    required: false
+    description: The repository onwer to clear the cache
+    default: ${{ github.repository_owner }}
+  repository_names:
+    required: false
+    description: The repository names as a JSON array
+    default: '["${{ github.event.repository.name }}"]'
+
+runs:
+  using: "composite"
+  steps:
+    - name: Check inputs
+      shell: bash
+      run: |
+        [[ "${{ inputs.github_token }}"  ]]    || { echo "github_token input is empty"       ; exit 1; }
+        [[ "${{ inputs.repository_onwer }}" ]] || { echo "repository_onwer input is empty"   ; exit 1; }
+        [[ "${{ inputs.repository_names }}" ]]  || { echo "repository_names input is empty"  ; exit 1; }
+
+    - name: clear_cache
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        GH_ONWER: ${{ inputs.repository_onwer }}
+        GH_REPOS: ${{ inputs.repository_names }}
+      shell: bash
+      run: |
+        set -e
+        for GH_REPO in $(jq -r '.[]' <<< "$GH_REPOS"); do
+          echo "::notice::Deleting all caches on $GH_REPO repo ..."
+          gh cache delete --all --succeed-on-no-caches \
+            --repo "$GH_ONWER/$GH_REPO"
+        done
